@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ragnar Finances PRO</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #0E1117; --bg-panel: #161B22; --bg-card: #1F2630;
+            --accent: #3b8ed0; --text-main: #FFFFFF; --red: #E74C3C;
+            --green: #2ECC71; --border: #2A2F3A;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-main); color: var(--text-main); font-family: 'Roboto', sans-serif; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+        h1 { font-family: 'Orbitron', sans-serif; color: var(--accent); margin: 20px 0 5px 0; font-size: 24px; }
+        .subtitle { font-size: 10px; color: #777; letter-spacing: 2px; margin-bottom: 20px; text-align: center; }
+        .container { width: 100%; max-width: 500px; }
+        .card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 15px; width: 100%; }
+
+        input, select { width: 100%; background: var(--bg-card); border: 1px solid var(--border); color: white; padding: 12px; border-radius: 8px; margin-bottom: 10px; font-size: 16px; }
+        label { font-size: 11px; color: #777; margin-bottom: 4px; display: block; text-transform: uppercase; }
+
+        button { width: 100%; background: var(--accent); color: white; border: none; padding: 15px; border-radius: 10px; font-weight: bold; font-size: 14px; cursor: pointer; margin-bottom: 8px; }
+        button.secondary { background: #34495E; }
+        button.import-btn { background: #8e44ad; }
+        button.pdf { background: var(--green); box-shadow: 0 4px 15px rgba(46,204,113,0.3); }
+        button:last-child { margin-bottom: 0; }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+        .stat-box { background: var(--bg-card); padding: 10px; border-radius: 10px; text-align: center; border: 1px solid var(--border); }
+        .stat-box span { font-size: 10px; color: #777; display: block; }
+        .stat-box b { font-size: 16px; }
+        .decaisse-note { font-size: 10px; color: #555; text-align: center; margin: 0 0 4px; }
+
+        .expense-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
+        .expense-info { flex-grow: 1; margin-left: 10px; cursor: pointer; }
+        .expense-amount { color: var(--accent); font-weight: bold; white-space: nowrap; }
+        .delete-btn { color: var(--red); margin-left: 15px; padding: 5px; font-weight: bold; cursor: pointer; }
+        .dot { height: 12px; width: 12px; border-radius: 50%; display: inline-block; flex-shrink: 0; cursor: pointer; }
+
+        /* ── PIN OVERLAY ── */
+        #pinOverlay {
+            position: fixed; inset: 0; background: rgba(14,17,23,0.98);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; padding: 20px;
+        }
+        #pinOverlay h2 { font-family: 'Orbitron', sans-serif; color: var(--accent); margin-bottom: 6px; text-align: center; font-size: 20px; }
+        #pinOverlay p.pin-sub { color: #aaa; font-size: 12px; margin-bottom: 24px; text-align: center; letter-spacing: 1px; }
+        .pin-dots { display: flex; gap: 14px; margin-bottom: 28px; }
+        .pin-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--accent); background: transparent; transition: background 0.2s; }
+        .pin-dot.filled { background: var(--accent); }
+        .pin-grid { display: grid; grid-template-columns: repeat(3, 70px); gap: 12px; }
+        .pin-key { width: 70px; height: 70px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border); color: white; font-size: 22px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none; transition: background 0.15s; }
+        .pin-key:active, .pin-key:hover { background: var(--accent); }
+        .pin-key.del { font-size: 16px; background: #2a1a1a; border-color: var(--red); color: var(--red); }
+        .pin-key.del:hover { background: var(--red); color: white; }
+        .pin-key.empty-key { background: transparent; border: none; cursor: default; pointer-events: none; }
+        #pinError { color: var(--red); font-size: 13px; min-height: 20px; margin-bottom: 10px; text-align: center; }
+        #pinForgot { color: #666; font-size: 12px; text-decoration: underline; cursor: pointer; margin-top: 16px; background: none; border: none; width: auto; padding: 0; font-weight: normal; }
+        #pinForgot:hover { color: var(--accent); background: none; }
+
+        /* ── MODALS ── */
+        .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px; }
+        .modal-bg.hidden { display: none; }
+        .modal-box { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 15px; padding: 24px; width: 100%; max-width: 400px; }
+        .modal-box h3 { font-family: 'Orbitron', sans-serif; color: var(--accent); margin: 0 0 12px 0; font-size: 16px; text-align: center; }
+        .modal-box input { margin-bottom: 10px; }
+        .modal-box p.modal-desc { color: #aaa; font-size: 12px; margin: 0 0 14px 0; line-height: 1.6; }
+        .modal-error { color: var(--red); font-size: 12px; min-height: 18px; margin: -6px 0 10px; }
+        .modal-actions { display: flex; gap: 10px; }
+        .modal-actions button { margin-bottom: 0; }
+
+        /* ── CATÉGORIES ── */
+        .cat-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .cat-tag { background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+        .cat-tag .rm { color: var(--red); cursor: pointer; font-weight: bold; font-size: 14px; line-height: 1; }
+        .cat-add-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+        .cat-add-row input { margin-bottom: 0; flex: 1; }
+        .cat-add-row button { width: auto; padding: 12px 18px; margin-bottom: 0; }
+
+        /* cat + bouton inline */
+        .cat-row { display: flex; gap: 8px; align-items: flex-start; }
+        .cat-row select { flex: 1; }
+        .cat-row button { width: 46px; padding: 12px 0; margin-bottom: 10px; font-size: 18px; flex-shrink: 0; }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════
+     PIN OVERLAY
+══════════════════════════════ -->
+<div id="pinOverlay">
+    <h2 id="pinTitle">RAGNAR PRO</h2>
+    <p class="pin-sub" id="pinSubtitle">CHARGEMENT...</p>
+    <div class="pin-dots">
+        <div class="pin-dot" id="d0"></div>
+        <div class="pin-dot" id="d1"></div>
+        <div class="pin-dot" id="d2"></div>
+        <div class="pin-dot" id="d3"></div>
+    </div>
+    <div id="pinError"></div>
+    <div class="pin-grid">
+        <div class="pin-key" onclick="pinKey('1')">1</div>
+        <div class="pin-key" onclick="pinKey('2')">2</div>
+        <div class="pin-key" onclick="pinKey('3')">3</div>
+        <div class="pin-key" onclick="pinKey('4')">4</div>
+        <div class="pin-key" onclick="pinKey('5')">5</div>
+        <div class="pin-key" onclick="pinKey('6')">6</div>
+        <div class="pin-key" onclick="pinKey('7')">7</div>
+        <div class="pin-key" onclick="pinKey('8')">8</div>
+        <div class="pin-key" onclick="pinKey('9')">9</div>
+        <div class="pin-key empty-key"></div>
+        <div class="pin-key" onclick="pinKey('0')">0</div>
+        <div class="pin-key del" onclick="pinDel()">⌫</div>
+    </div>
+    <button id="pinForgot" onclick="openRecovery()" style="display:none">🔑 PIN oublié ?</button>
+</div>
+
+<!-- ══════════════════════════════
+     MODAL — SETUP PIN
+══════════════════════════════ -->
+<div class="modal-bg hidden" id="modalSetup">
+    <div class="modal-box">
+        <h3>🔐 CRÉER VOTRE PIN</h3>
+        <p class="modal-desc">Dernière étape : choisissez une phrase secrète. Elle vous permettra de récupérer l'accès si vous oubliez votre PIN.</p>
+        <label>Phrase secrète (ex : nom de votre animal)</label>
+        <input type="text" id="setupPhrase" placeholder="Votre phrase secrète..." autocomplete="off">
+        <p class="modal-error" id="setupError"></p>
+        <div class="modal-actions">
+            <button onclick="confirmSetup()">✅ VALIDER ET ENTRER</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════
+     MODAL — RÉCUPÉRATION
+══════════════════════════════ -->
+<div class="modal-bg hidden" id="modalRecovery">
+    <div class="modal-box">
+        <h3>🔑 PIN OUBLIÉ</h3>
+        <p class="modal-desc">Entrez votre phrase secrète pour réinitialiser votre PIN.</p>
+        <label>Phrase secrète</label>
+        <input type="text" id="recoveryPhrase" placeholder="Votre phrase secrète...">
+        <p class="modal-error" id="recoveryError"></p>
+        <div class="modal-actions">
+            <button class="secondary" onclick="closeRecovery()">ANNULER</button>
+            <button onclick="checkRecovery()">VALIDER</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════
+     MODAL — CATÉGORIES
+══════════════════════════════ -->
+<div class="modal-bg hidden" id="modalCats">
+    <div class="modal-box">
+        <h3>🏷️ MES CATÉGORIES</h3>
+        <div class="cat-list" id="catTagList"></div>
+        <div class="cat-add-row">
+            <input type="text" id="newCatInput" placeholder="Nouvelle catégorie...">
+            <button onclick="addCategory()">＋</button>
+        </div>
+        <button onclick="closeModalCats()">✅ FERMER</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════
+     APP PRINCIPALE
+══════════════════════════════ -->
+<div id="capture-zone" class="container">
+    <h1 style="text-align:center">RAGNAR PRO</h1>
+    <p class="subtitle">MOBILE FINANCIAL CORE V13.0</p>
+
+    <div class="card no-print-item">
+        <select id="selectMonth" onchange="loadData()">
+            <option value="01">Janvier</option><option value="02">Février</option>
+            <option value="03">Mars</option><option value="04">Avril</option>
+            <option value="05">Mai</option><option value="06">Juin</option>
+            <option value="07">Juillet</option><option value="08">Août</option>
+            <option value="09">Septembre</option><option value="10">Octobre</option>
+            <option value="11">Novembre</option><option value="12">Décembre</option>
+        </select>
+        <select id="selectYear" onchange="loadData()">
+            <option value="2024">2024</option><option value="2025">2025</option>
+            <option value="2026">2026</option><option value="2027">2027</option>
+            <option value="2028">2028</option><option value="2029">2029</option>
+            <option value="2030">2030</option>
+        </select>
+        <button class="secondary" onclick="copyLastMonth()">🔄 COPIER MOIS PRÉCÉDENT</button>
+    </div>
+
+    <div class="card">
+        <div class="no-print-item">
+            <label>Solde Banque</label>
+            <input type="number" id="soldeInput" placeholder="0.00" oninput="saveAndCalc()">
+            <label>Aide APL</label>
+            <input type="number" id="aplInput" placeholder="0.00" oninput="saveAndCalc()">
+            <label>Acompte reçu (+)</label>
+            <input type="number" id="acompteInput" placeholder="0.00" oninput="saveAndCalc()">
+        </div>
+        <div class="stats-grid">
+            <div class="stat-box"><span>DÉCAISSÉ</span><b id="totalDecaisse" style="color:var(--red)">0.00 €</b></div>
+            <div class="stat-box"><span>RESTE À VIVRE</span><b id="resteVivre" style="color:var(--green)">0.00 €</b></div>
+        </div>
+        <p class="decaisse-note">Décaissé = total des dépenses cochées ✓</p>
+    </div>
+
+    <div class="card" id="chart-card" style="height:280px"><canvas id="myChart"></canvas></div>
+
+    <div class="card no-print-item">
+        <label>Jour du prélèvement</label>
+        <input type="number" id="dayInput" placeholder="Ex: 05" min="1" max="31">
+        <input type="text" id="descInput" placeholder="Description...">
+        <div class="cat-row">
+            <select id="catInput"></select>
+            <button onclick="openModalCats()" title="Gérer les catégories">🏷️</button>
+        </div>
+        <input type="number" id="amtInput" placeholder="Montant €">
+        <button id="addBtn" onclick="addExpense()">AJOUTER / MODIFIER</button>
+    </div>
+
+    <div id="expenseList" class="card"></div>
+
+    <button class="pdf no-print-item" id="btnPdf" onclick="generatePremiumPDF()">💎 GÉNÉRER PDF PREMIUM</button>
+    <button class="secondary no-print-item" onclick="exportJSON()">📥 EXPORTER JSON</button>
+
+    <div class="card no-print-item">
+        <label>Restaurer une sauvegarde</label>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+        <button class="import-btn" onclick="document.getElementById('importFile').click()">📤 IMPORTER JSON</button>
+    </div>
+
+    <div class="card no-print-item" style="border-color:#3a2a4a">
+        <button onclick="openChangePIN()" style="background:#2a1a3a;border:1px solid #6a3aaa">🔐 CHANGER LE PIN</button>
+    </div>
+</div>
+
+<script>
+// ════════════════════════════════
+// CATÉGORIES
+// ════════════════════════════════
+const DEFAULT_CATS = ["Logement 🏠","Transport 🚗","Courses 🛒","Loisirs 🎮","Santé ⚕️","Abonnement 📱","Autre 📦"];
+
+function getCategories() {
+    return JSON.parse(localStorage.getItem('ragnar_cats')) || DEFAULT_CATS;
+}
+function saveCategories(cats) {
+    localStorage.setItem('ragnar_cats', JSON.stringify(cats));
+}
+function buildCatSelect() {
+    const sel = document.getElementById('catInput');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    getCategories().forEach(c => {
+        const o = document.createElement('option');
+        o.value = c; o.textContent = c;
+        sel.appendChild(o);
+    });
+    if (prev) sel.value = prev;
+}
+function renderCatTags() {
+    const list = document.getElementById('catTagList');
+    list.innerHTML = '';
+    getCategories().forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'cat-tag';
+        const safe = c.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        d.innerHTML = `<span>${safe}</span><span class="rm" data-cat="${safe}" onclick="removeCat(this)">✕</span>`;
+        list.appendChild(d);
+    });
+}
+function addCategory() {
+    const inp = document.getElementById('newCatInput');
+    const val = inp.value.trim();
+    if (!val) return;
+    const cats = getCategories();
+    if (!cats.includes(val)) { cats.push(val); saveCategories(cats); }
+    inp.value = '';
+    renderCatTags();
+    buildCatSelect();
+}
+function removeCat(el) {
+    const c = el.getAttribute('data-cat');
+    let cats = getCategories().filter(x => x !== c);
+    if (cats.length === 0) return;
+    saveCategories(cats);
+    renderCatTags();
+    buildCatSelect();
+}
+function openModalCats() { renderCatTags(); document.getElementById('modalCats').classList.remove('hidden'); }
+function closeModalCats() { document.getElementById('modalCats').classList.add('hidden'); }
+
+// ════════════════════════════════
+// PIN SYSTEM
+// ════════════════════════════════
+let pinBuffer = '';
+let pinStep   = '';
+let pinTemp   = '';
+
+function hashPin(p) {
+    let h = 5381;
+    for (let i = 0; i < p.length; i++) h = ((h << 5) + h) ^ p.charCodeAt(i);
+    return (h >>> 0).toString(16);
+}
+
+function initPinSystem() {
+    const stored = localStorage.getItem('ragnar_pin');
+    if (!stored) {
+        pinStep = 'setup1';
+        document.getElementById('pinTitle').textContent = 'BIENVENUE 👋';
+        document.getElementById('pinSubtitle').textContent = 'CHOISISSEZ VOTRE PIN À 4 CHIFFRES';
+        document.getElementById('pinForgot').style.display = 'none';
+    } else {
+        pinStep = 'unlock';
+        document.getElementById('pinTitle').textContent = 'RAGNAR PRO';
+        document.getElementById('pinSubtitle').textContent = 'ENTREZ VOTRE PIN';
+        document.getElementById('pinForgot').style.display = 'block';
+    }
+    updatePinDots();
+}
+
+function pinKey(k) {
+    if (pinBuffer.length >= 4) return;
+    pinBuffer += k;
+    updatePinDots();
+    if (pinBuffer.length === 4) setTimeout(processPinInput, 200);
+}
+
+function pinDel() {
+    pinBuffer = pinBuffer.slice(0, -1);
+    updatePinDots();
+    document.getElementById('pinError').textContent = '';
+}
+
+function updatePinDots() {
+    for (let i = 0; i < 4; i++)
+        document.getElementById('d' + i).classList.toggle('filled', i < pinBuffer.length);
+}
+
+function shakeError(msg) {
+    document.getElementById('pinError').textContent = msg;
+    const dots = document.querySelector('.pin-dots');
+    let t = 0;
+    const seq = [-8,8,-6,6,-4,4,0];
+    seq.forEach(v => setTimeout(() => dots.style.transform = `translateX(${v}px)`, t += 50));
+    pinBuffer = '';
+    updatePinDots();
+}
+
+function processPinInput() {
+    if (pinStep === 'setup1') {
+        pinTemp = pinBuffer; pinBuffer = '';
+        updatePinDots();
+        document.getElementById('pinSubtitle').textContent = 'CONFIRMEZ VOTRE PIN';
+        pinStep = 'setup2';
+
+    } else if (pinStep === 'setup2') {
+        if (pinBuffer === pinTemp) {
+            document.getElementById('pinError').textContent = '';
+            document.getElementById('modalSetup').classList.remove('hidden');
+        } else {
+            shakeError('❌ Les PIN ne correspondent pas, recommencez');
+            pinTemp = '';
+            pinStep = 'setup1';
+            document.getElementById('pinSubtitle').textContent = 'CHOISISSEZ VOTRE PIN À 4 CHIFFRES';
+        }
+
+    } else if (pinStep === 'unlock') {
+        if (hashPin(pinBuffer) === localStorage.getItem('ragnar_pin')) {
+            unlockApp();
+        } else {
+            shakeError('❌ PIN incorrect');
+        }
+
+    } else if (pinStep === 'change1') {
+        pinTemp = pinBuffer; pinBuffer = '';
+        updatePinDots();
+        document.getElementById('pinSubtitle').textContent = 'CONFIRMEZ LE NOUVEAU PIN';
+        pinStep = 'change2';
+
+    } else if (pinStep === 'change2') {
+        if (pinBuffer === pinTemp) {
+            localStorage.setItem('ragnar_pin', hashPin(pinBuffer));
+            unlockApp();
+            setTimeout(() => alert('✅ PIN modifié avec succès !'), 100);
+        } else {
+            shakeError('❌ Les PIN ne correspondent pas');
+            pinTemp = ''; pinStep = 'change1';
+            document.getElementById('pinSubtitle').textContent = 'CHOISISSEZ UN NOUVEAU PIN';
+        }
+    }
+}
+
+function confirmSetup() {
+    const phrase = document.getElementById('setupPhrase').value.trim();
+    if (!phrase) { document.getElementById('setupError').textContent = 'Veuillez entrer une phrase secrète.'; return; }
+    localStorage.setItem('ragnar_pin', hashPin(pinTemp));
+    localStorage.setItem('ragnar_phrase', phrase.toLowerCase());
+    document.getElementById('modalSetup').classList.add('hidden');
+    pinTemp = '';
+    unlockApp();
+}
+
+function unlockApp() {
+    document.getElementById('pinOverlay').style.display = 'none';
+    pinBuffer = ''; updatePinDots();
+    document.getElementById('pinError').textContent = '';
+}
+
+function openRecovery() {
+    document.getElementById('recoveryPhrase').value = '';
+    document.getElementById('recoveryError').textContent = '';
+    document.getElementById('modalRecovery').classList.remove('hidden');
+}
+function closeRecovery() { document.getElementById('modalRecovery').classList.add('hidden'); }
+function checkRecovery() {
+    const entered = document.getElementById('recoveryPhrase').value.trim().toLowerCase();
+    const stored  = (localStorage.getItem('ragnar_phrase') || '').toLowerCase();
+    if (entered && entered === stored) {
+        closeRecovery();
+        localStorage.removeItem('ragnar_pin');
+        pinBuffer = ''; pinTemp = '';
+        pinStep = 'setup1';
+        document.getElementById('pinTitle').textContent = 'NOUVEAU PIN';
+        document.getElementById('pinSubtitle').textContent = 'CHOISISSEZ UN NOUVEAU PIN';
+        document.getElementById('pinForgot').style.display = 'none';
+        document.getElementById('pinError').textContent = '';
+        updatePinDots();
+    } else {
+        document.getElementById('recoveryError').textContent = '❌ Phrase incorrecte';
+    }
+}
+
+function openChangePIN() {
+    document.getElementById('pinOverlay').style.display = 'flex';
+    pinBuffer = ''; pinTemp = '';
+    pinStep = 'change1';
+    document.getElementById('pinTitle').textContent = '🔐 CHANGER PIN';
+    document.getElementById('pinSubtitle').textContent = 'CHOISISSEZ UN NOUVEAU PIN';
+    document.getElementById('pinForgot').style.display = 'none';
+    document.getElementById('pinError').textContent = '';
+    updatePinDots();
+}
+
+// ════════════════════════════════
+// APP LOGIC
+// ════════════════════════════════
+let myChart  = null;
+let expenses = [];
+let editingId = null;
+
+window.onload = () => {
+    buildCatSelect();
+    const now = new Date();
+    document.getElementById('selectMonth').value = String(now.getMonth() + 1).padStart(2, '0');
+    document.getElementById('selectYear').value  = String(now.getFullYear());
+    loadData();
+    initPinSystem();
+};
+
+function getPeriod() {
+    return document.getElementById('selectYear').value + "-" + document.getElementById('selectMonth').value;
+}
+
+function loadData() {
+    const period = getPeriod();
+    const data   = JSON.parse(localStorage.getItem('ragnar_data')) || {};
+    const pData  = data[period] || { solde: "", apl: "", acompte: "", items: [] };
+    document.getElementById('soldeInput').value   = pData.solde   || "";
+    document.getElementById('aplInput').value     = pData.apl     || "";
+    document.getElementById('acompteInput').value = pData.acompte || "";
+    expenses = pData.items || [];
+    render();
+}
+
+function saveAndCalc() {
+    const period = getPeriod();
+    let data = JSON.parse(localStorage.getItem('ragnar_data')) || {};
+    data[period] = {
+        solde:   document.getElementById('soldeInput').value,
+        apl:     document.getElementById('aplInput').value,
+        acompte: document.getElementById('acompteInput').value,
+        items:   expenses
+    };
+    localStorage.setItem('ragnar_data', JSON.stringify(data));
+    calculate();
+}
+
+function addExpense() {
+    const day  = document.getElementById('dayInput').value || "01";
+    const desc = document.getElementById('descInput').value.trim();
+    const cat  = document.getElementById('catInput').value;
+    const amt  = parseFloat(document.getElementById('amtInput').value);
+    if (!desc || isNaN(amt) || amt <= 0) { alert('Veuillez remplir tous les champs correctement.'); return; }
+
+    if (editingId) {
+        expenses  = expenses.filter(e => e.id !== editingId);
+        editingId = null;
+        document.getElementById('addBtn').innerText = "AJOUTER / MODIFIER";
+    }
+
+    expenses.push({
+        id: Date.now(), desc, cat, amt, paye: true,
+        date: String(day).padStart(2, '0') + "/" + document.getElementById('selectMonth').value
+    });
+
+    // Tri par jour croissant
+    expenses.sort((a, b) => parseInt(a.date) - parseInt(b.date));
+
+    document.getElementById('dayInput').value  = "";
+    document.getElementById('descInput').value = "";
+    document.getElementById('amtInput').value  = "";
+    saveAndCalc(); render();
+}
+
+function editExpense(id) {
+    const e = expenses.find(item => item.id === id);
+    if (e) {
+        document.getElementById('dayInput').value  = e.date.split('/')[0];
+        document.getElementById('descInput').value = e.desc;
+        document.getElementById('catInput').value  = e.cat;
+        document.getElementById('amtInput').value  = e.amt;
+        editingId = id;
+        document.getElementById('addBtn').innerText = "✏️ MODIFIER L'ÉLÉMENT";
+        window.scrollTo({ top: 400, behavior: 'smooth' });
+    }
+}
+
+function deleteExpense(id) {
+    if (!confirm('Supprimer cette dépense ?')) return;
+    expenses = expenses.filter(e => e.id !== id);
+    saveAndCalc(); render();
+}
+
+function togglePaye(id) {
+    expenses = expenses.map(e => e.id === id ? {...e, paye: !e.paye} : e);
+    saveAndCalc(); render();
+}
+
+function calculate() {
+    const s   = parseFloat(document.getElementById('soldeInput').value)   || 0;
+    const a   = parseFloat(document.getElementById('aplInput').value)      || 0;
+    const acc = parseFloat(document.getElementById('acompteInput').value)  || 0; // acompte REÇU = positif
+    const total = expenses.reduce((sum, e) => e.paye ? sum + e.amt : sum, 0);
+    const reste = (s + a + acc) - total;
+
+    document.getElementById('totalDecaisse').innerText = total.toFixed(2) + " €";
+    document.getElementById('resteVivre').innerText    = reste.toFixed(2) + " €";
+    document.getElementById('resteVivre').style.color  = reste < 0 ? "var(--red)" : "var(--green)";
+    updateChart();
+}
+
+function render() {
+    const list = document.getElementById('expenseList');
+    list.innerHTML = expenses.length ? "" : "<p style='text-align:center;color:#444'>Aucune dépense</p>";
+    expenses.forEach(e => {
+        const div = document.createElement('div');
+        div.className = "expense-item";
+        const safeDesc = e.desc.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const safeCat  = e.cat.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        div.innerHTML = `
+            <span class="dot" style="background:${e.paye ? 'var(--green)' : 'var(--red)'}"
+                  title="${e.paye ? 'Payé — cliquer pour décocher' : 'Non payé — cliquer pour cocher'}"
+                  onclick="event.stopPropagation(); togglePaye(${e.id})"></span>
+            <div class="expense-info" onclick="editExpense(${e.id})">
+                <b>${e.date} - ${safeDesc}</b><br>
+                <small style="color:#777">${safeCat}</small>
+            </div>
+            <span class="expense-amount">${e.amt.toFixed(2)} €</span>
+            <span class="delete-btn" onclick="event.stopPropagation(); deleteExpense(${e.id})">✕</span>`;
+        list.appendChild(div);
+    });
+    calculate();
+}
+
+function updateChart() {
+    const stats = {};
+    expenses.forEach(e => { const c = e.cat.split(' ')[0]; stats[c] = (stats[c] || 0) + e.amt; });
+    const ctx = document.getElementById('myChart').getContext('2d');
+    if (myChart) myChart.destroy();
+    if (Object.keys(stats).length === 0) return;
+    myChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(stats),
+            datasets: [{
+                data: Object.values(stats),
+                backgroundColor: ['#3b8ed0','#2ecc71','#f1c40f','#e67e22','#9b59b6','#1abc9c','#e74c3c','#fd79a8'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: 'white', font: { size: 10 } } } }
+        }
+    });
+}
+
+// ════════════════════════════════
+// PDF PREMIUM
+// ════════════════════════════════
+async function generatePremiumPDF() {
+    const btn = document.getElementById('btnPdf');
+    btn.innerText = "⏳ GÉNÉRATION...";
+    btn.disabled  = true;
+
+    const monthNames = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+    const month = document.getElementById('selectMonth').value;
+    const year  = document.getElementById('selectYear').value;
+    const filename = `Rapport_Ragnar_${monthNames[parseInt(month)-1]}_${year}.pdf`;
+
+    const element = document.getElementById('capture-zone');
+    const orig = { bg: element.style.background, color: element.style.color,
+                   width: element.style.width, margin: element.style.margin, padding: element.style.padding };
+
+    const canvas = document.getElementById('myChart');
+    let img = null;
+    if (canvas) {
+        img = document.createElement("img");
+        img.src = canvas.toDataURL("image/png"); img.style.width = "100%";
+        canvas.parentNode.replaceChild(img, canvas);
+    }
+
+    element.style.cssText += "; width:794px; margin:0 auto; padding:20px; background:#ffffff; color:#000000;";
+    document.querySelectorAll('.card').forEach(c => {
+        c.style.background = "#ffffff"; c.style.borderColor = "#eeeeee"; c.style.color = "#000000"; c.style.maxWidth = "none";
+    });
+    document.querySelectorAll('.no-print-item').forEach(el => el.style.display = "none");
+    document.querySelectorAll('.expense-item').forEach(el => el.style.color = "#000000");
+    document.querySelectorAll('.expense-amount').forEach(el => el.style.color = "#1a6aaa");
+    document.querySelectorAll('.decaisse-note').forEach(el => el.style.color = "#999");
+
+    await new Promise(r => setTimeout(r, 450));
+
+    try {
+        await html2pdf().set({
+            margin: 0, filename,
+            image: { type: 'jpeg', quality: 1 },
+            html2canvas: { scale: 1.5, useCORS: true, backgroundColor: "#ffffff" },
+            jsPDF: { unit: 'px', format: [794, 1123], orientation: 'portrait' }
+        }).from(element).save();
+    } catch (e) { console.error(e); }
+
+    // Restaurer
+    document.querySelectorAll('.no-print-item').forEach(el => el.style.display = "");
+    document.querySelectorAll('.card').forEach(c => { c.style.background = ""; c.style.borderColor = ""; c.style.color = ""; c.style.maxWidth = ""; });
+    document.querySelectorAll('.expense-amount').forEach(el => el.style.color = "");
+    document.querySelectorAll('.decaisse-note').forEach(el => el.style.color = "");
+    if (img && canvas) img.parentNode.replaceChild(canvas, img);
+    element.style.background = orig.bg; element.style.color = orig.color;
+    element.style.width = orig.width; element.style.margin = orig.margin; element.style.padding = orig.padding;
+
+    btn.innerText = "💎 GÉNÉRER PDF PREMIUM";
+    btn.disabled  = false;
+}
+
+// ════════════════════════════════
+// EXPORT / IMPORT
+// ════════════════════════════════
+function exportJSON() {
+    const data = localStorage.getItem('ragnar_data');
+    if (!data) { alert('Aucune donnée à exporter.'); return; }
+    const month = document.getElementById('selectMonth').value;
+    const year  = document.getElementById('selectYear').value;
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `backup_ragnar_${year}_${month}.json`;
+    a.click();
+}
+
+function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (confirm('⚠️ Cela remplacera toutes vos données actuelles. Continuer ?')) {
+                localStorage.setItem('ragnar_data', JSON.stringify(data));
+                loadData();
+                alert("✅ Sauvegarde restaurée avec succès !");
+            }
+        } catch (err) { alert("❌ Fichier invalide ou corrompu."); }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+}
+
+function copyLastMonth() {
+    const data    = JSON.parse(localStorage.getItem('ragnar_data')) || {};
+    const periods = Object.keys(data).sort();
+    const current = getPeriod();
+    const prev    = [...periods].reverse().find(p => p < current);
+    if (prev) {
+        if (!confirm(`Copier les dépenses de ${prev} vers ce mois ?`)) return;
+        expenses = data[prev].items.map(i => ({...i, id: Date.now() + Math.random(), paye: false}));
+        saveAndCalc(); render();
+    } else {
+        alert("Aucun mois précédent trouvé.");
+    }
+}
+</script>
+</body>
+</html>
